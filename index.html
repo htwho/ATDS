@@ -1,24 +1,398 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>小行星動力學：軌道遷移 3D 展示</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    
+    <!-- Babel for JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- Three.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 
-    <title>ATDS — Asteroid Thermal Dynamics Simulator</title>
-
-    <!-- 基本 SEO / 分享 -->
-    <meta name="description" content="ATDS: Interactive 3D visualization of Yarkovsky and YORP effects on asteroid orbital evolution." />
-    <meta name="author" content="ATDS Project" />
-
-    <!-- 避免行動裝置雙擊縮放干擾 3D -->
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-
-    <!-- Vite 入口 -->
-    <script type="module" src="/src/main.tsx"></script>
-  </head>
-
-  <body class="bg-black text-white">
-    <!-- React 掛載點 -->
+    <style>
+        body { margin: 0; overflow: hidden; background-color: #020617; color: white; }
+        canvas { display: block; }
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.85);
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .mode-active {
+            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.4);
+        }
+        input[type="range"] {
+            accent-color: #3b82f6;
+        }
+    </style>
+</head>
+<body>
     <div id="root"></div>
-  </body>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        function App() {
+            const [mode, setMode] = useState('yarkovsky'); 
+            const [rotationDirection, setRotationDirection] = useState(1); // 1: 順行, -1: 逆行
+            const [driftRate, setDriftRate] = useState(0.5); // 模擬軌道漂移速度
+            const [isSimulating, setIsSimulating] = useState(true);
+
+            return (
+                <div className="relative w-full h-screen font-sans select-none">
+                    {/* 3D 畫布 */}
+                    <div className="absolute inset-0 z-0">
+                        <Scene 
+                            mode={mode}
+                            rotationDirection={rotationDirection}
+                            driftRate={driftRate}
+                            isSimulating={isSimulating}
+                        />
+                    </div>
+
+                    {/* 左上控制面板 */}
+                    <div className="absolute top-6 left-6 z-10 w-80 pointer-events-none">
+                        <div className="glass-panel p-6 rounded-3xl shadow-2xl pointer-events-auto border border-white/20">
+                            <h1 className="text-xl font-black italic tracking-wider text-blue-400 mb-1 text-center">ASTEROID DYNAMICS</h1>
+                            <h2 className="text-sm font-medium text-gray-400 mb-6 uppercase tracking-widest text-center">軌道遷移機制展示</h2>
+                            
+                            <div className="flex p-1 bg-slate-900/50 rounded-xl mb-6 border border-white/5">
+                                <button 
+                                    onClick={() => setMode('yarkovsky')}
+                                    className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all ${mode === 'yarkovsky' ? 'mode-active text-white' : 'text-gray-500 hover:text-gray-300'}`}
+                                >
+                                    亞爾科夫斯基
+                                </button>
+                                <button 
+                                    onClick={() => setMode('yorp')}
+                                    className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all ${mode === 'yorp' ? 'mode-active text-white' : 'text-gray-500 hover:text-gray-300'}`}
+                                >
+                                    YORP 效應
+                                </button>
+                            </div>
+
+                            {mode === 'yarkovsky' ? (
+                                <div className="space-y-6 animate-in fade-in duration-500">
+                                    <div className="p-3 bg-blue-500/10 border border-blue-500/20 rounded-xl">
+                                        <p className="text-xs text-blue-200 leading-relaxed">
+                                            <b>機制說明：</b>
+                                            觀察藍色箭頭（推力）。<br/>
+                                            當自轉改變時，推力方向也會改變，導致小行星<b>偏離</b>原本的灰色軌道。
+                                        </p>
+                                    </div>
+                                    <div className="space-y-3">
+                                        <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">自轉模式</label>
+                                        <div className="grid grid-cols-2 gap-2">
+                                            <button 
+                                                onClick={() => setRotationDirection(1)} 
+                                                className={`py-2 text-xs rounded-lg border ${rotationDirection === 1 ? 'border-blue-500 bg-blue-500/20 text-blue-300' : 'border-gray-700 text-gray-500'}`}
+                                            >
+                                                順行 (Prograde)
+                                            </button>
+                                            <button 
+                                                onClick={() => setRotationDirection(-1)} 
+                                                className={`py-2 text-xs rounded-lg border ${rotationDirection === -1 ? 'border-orange-500 bg-orange-500/20 text-orange-300' : 'border-gray-700 text-gray-500'}`}
+                                            >
+                                                逆行 (Retrograde)
+                                            </button>
+                                        </div>
+                                        <div className="p-2 bg-slate-900/50 rounded text-[11px] text-gray-300 border border-white/5">
+                                            {rotationDirection === 1 
+                                                ? "➜ 順行自轉：熱推力有「向前」的分量，使軌道能量增加，路徑向外螺旋（遠離太陽）。" 
+                                                : "➜ 逆行自轉：熱推力有「向後」的分量，使軌道能量減少，路徑向內螺旋（墜向太陽）。"}
+                                        </div>
+                                    </div>
+                                </div>
+                            ) : (
+                                <div className="space-y-6 animate-in fade-in duration-500">
+                                    <div className="p-3 bg-emerald-500/10 border border-emerald-500/20 rounded-xl">
+                                        <p className="text-xs text-emerald-200 leading-relaxed">
+                                            <b>YORP 效應：</b>不規則形狀導致光壓力矩不平衡，使自轉速度改變。這會間接放大或縮小亞爾科夫斯基效應。
+                                        </p>
+                                    </div>
+                                    <div className="space-y-3">
+                                        <div className="flex justify-between items-end">
+                                            <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">模擬加速感</label>
+                                            <span className="text-xs text-emerald-400 font-mono">x{driftRate.toFixed(1)}</span>
+                                        </div>
+                                        <input 
+                                            type="range" min="0.1" max="2" step="0.1" 
+                                            value={driftRate} 
+                                            onChange={(e) => setDriftRate(parseFloat(e.target.value))} 
+                                            className="w-full"
+                                        />
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    </div>
+
+                    {/* 右下圖例說明 */}
+                    <div className="absolute bottom-6 right-6 z-10 pointer-events-none">
+                        <div className="glass-panel p-5 rounded-2xl shadow-xl border border-white/20">
+                            <h3 className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-3 border-b border-gray-700 pb-2">視覺化圖例 (Legend)</h3>
+                            <div className="space-y-3 text-xs">
+                                <div className="flex items-center gap-3">
+                                    <div className="w-8 h-0.5 bg-yellow-400 relative">
+                                        <div className="absolute right-0 -top-1 border-l-[6px] border-l-yellow-400 border-y-[4px] border-y-transparent"></div>
+                                    </div>
+                                    <span className="text-yellow-100 font-medium">太陽方向 (Sunlight)</span>
+                                </div>
+                                <div className="flex items-center gap-3">
+                                    <div className="w-8 h-0.5 bg-blue-500 relative">
+                                        <div className="absolute right-0 -top-1 border-l-[6px] border-l-blue-500 border-y-[4px] border-y-transparent"></div>
+                                    </div>
+                                    <span className="text-blue-100 font-medium">亞爾科夫斯基力 (Force)</span>
+                                </div>
+                                <div className="flex items-center gap-3">
+                                    <div className="w-8 h-0.5 bg-cyan-400/50 dashed-line"></div>
+                                    <span className="text-cyan-100/80">移動軌跡 (Spiral Path)</span>
+                                </div>
+                                <div className="flex items-center gap-3">
+                                    <div className="w-8 h-0.5 bg-gray-500/50"></div>
+                                    <span className="text-gray-400">原始參考軌道 (Original Orbit)</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        function Scene({ mode, rotationDirection, driftRate, isSimulating }) {
+            const containerRef = useRef(null);
+            const rendererRef = useRef(null);
+            const sceneRef = useRef(null);
+            const cameraRef = useRef(null);
+            const asteroidRef = useRef(null);
+            const orbitLineRef = useRef(null);
+            const trailRef = useRef(null); // 軌跡
+            const arrowsRef = useRef({ force: null, sun: null });
+            const animationIdRef = useRef(null);
+            
+            const stateRef = useRef({ mode, rotationDirection, driftRate, isSimulating });
+
+            useEffect(() => {
+                stateRef.current = { mode, rotationDirection, driftRate, isSimulating };
+            }, [mode, rotationDirection, driftRate, isSimulating]);
+
+            useEffect(() => {
+                // 1. 初始化
+                const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+                renderer.setSize(window.innerWidth, window.innerHeight);
+                renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+                containerRef.current.appendChild(renderer.domElement);
+                rendererRef.current = renderer;
+
+                const scene = new THREE.Scene();
+                sceneRef.current = scene;
+
+                const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+                camera.position.set(0, 40, 0); // 改為俯視角，更容易看到軌道變化
+                camera.lookAt(0, 0, 0);
+                cameraRef.current = camera;
+
+                // 2. 環境
+                const starGeo = new THREE.BufferGeometry();
+                const starCoords = [];
+                for(let i=0; i<2000; i++) {
+                    starCoords.push((Math.random()-0.5)*200, (Math.random()-0.5)*200, (Math.random()-0.5)*200);
+                }
+                starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starCoords, 3));
+                scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({color: 0x444466, size: 0.15})));
+
+                scene.add(new THREE.AmbientLight(0x303040));
+                const sunLight = new THREE.PointLight(0xfff0dd, 2, 100);
+                scene.add(sunLight);
+
+                const sun = new THREE.Mesh(
+                    new THREE.SphereGeometry(2, 32, 32), 
+                    new THREE.MeshBasicMaterial({ color: 0xffcc33 })
+                );
+                scene.add(sun);
+
+                // 3. 軌跡線初始化
+                const trailMaxPoints = 600;
+                const trailPositions = new Float32Array(trailMaxPoints * 3);
+                const trailGeo = new THREE.BufferGeometry();
+                trailGeo.setAttribute('position', new THREE.BufferAttribute(trailPositions, 3));
+                const trailMat = new THREE.LineBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.6 });
+                const trail = new THREE.Line(trailGeo, trailMat);
+                scene.add(trail);
+                trailRef.current = { mesh: trail, positions: [], max: trailMaxPoints };
+
+                // 4. 動畫狀態
+                let angle = 0;
+                let currentRadius = 12;
+
+                const animate = () => {
+                    animationIdRef.current = requestAnimationFrame(animate);
+                    
+                    const { mode, rotationDirection, driftRate, isSimulating } = stateRef.current;
+                    const asteroid = asteroidRef.current;
+
+                    if (isSimulating && asteroid) {
+                        angle += 0.005;
+                        
+                        // --- 核心物理演示 ---
+                        if (mode === 'yarkovsky') {
+                            // 這裡模擬軌道半徑的改變
+                            // rotationDirection 為 1 (順行) -> 半徑增加
+                            // rotationDirection 為 -1 (逆行) -> 半徑減少
+                            currentRadius += 0.0015 * rotationDirection;
+                        } else {
+                            currentRadius += 0.004 * Math.sin(Date.now() * 0.0008) * driftRate;
+                        }
+                        
+                        // 限制範圍
+                        if (currentRadius < 5) currentRadius = 5;
+                        if (currentRadius > 19) currentRadius = 19;
+
+                        // 更新位置
+                        asteroid.position.set(
+                            Math.cos(angle) * currentRadius,
+                            0,
+                            Math.sin(angle) * currentRadius
+                        );
+
+                        // 更新軌跡 (Trail)
+                        const t = trailRef.current;
+                        t.positions.push(asteroid.position.x, asteroid.position.y, asteroid.position.z);
+                        if (t.positions.length > t.max * 3) {
+                            t.positions.splice(0, 3);
+                        }
+                        
+                        const positionsArray = t.mesh.geometry.attributes.position.array;
+                        let index = 0;
+                        // 重建 buffer
+                        for (let i = 0; i < t.positions.length; i++) {
+                             positionsArray[index++] = t.positions[i];
+                        }
+                        t.mesh.geometry.setDrawRange(0, t.positions.length / 3);
+                        t.mesh.geometry.attributes.position.needsUpdate = true;
+
+
+                        // 自轉
+                        asteroid.rotation.y += 0.03 * rotationDirection;
+                        if (mode === 'yorp') {
+                            asteroid.rotation.z += 0.01 * driftRate;
+                            asteroid.rotation.x += 0.005 * driftRate;
+                        }
+
+                        // 箭頭邏輯
+                        const sunDir = new THREE.Vector3().copy(asteroid.position).negate().normalize();
+                        if (arrowsRef.current.sun) arrowsRef.current.sun.setDirection(sunDir);
+
+                        if (arrowsRef.current.force) {
+                            // 速度方向 (切線方向)
+                            const velocityDir = new THREE.Vector3(-Math.sin(angle), 0, Math.cos(angle)).normalize();
+                            
+                            // 熱推力方向：
+                            // 順行時，熱點滯後在下午側，反作用力有「向前」的分量 -> 推力與速度同向夾角
+                            // 逆行時，熱點滯後在上午側，反作用力有「向後」的分量 -> 推力與速度反向夾角
+                            
+                            // 為了視覺化簡單，我們讓藍色箭頭稍微偏向速度方向或反方向
+                            const forceDir = new THREE.Vector3().copy(sunDir); // 先指向太陽 (反作用力基本方向)
+                            forceDir.add(velocityDir.multiplyScalar(0.5 * rotationDirection)); // 加上切線分量
+                            forceDir.normalize();
+
+                            arrowsRef.current.force.setDirection(forceDir);
+                        }
+                    }
+
+                    renderer.render(scene, camera);
+                };
+                
+                animate();
+
+                const handleResize = () => {
+                    camera.aspect = window.innerWidth / window.innerHeight;
+                    camera.updateProjectionMatrix();
+                    renderer.setSize(window.innerWidth, window.innerHeight);
+                };
+                window.addEventListener('resize', handleResize);
+
+                return () => {
+                    window.removeEventListener('resize', handleResize);
+                    if (animationIdRef.current) cancelAnimationFrame(animationIdRef.current);
+                    if (containerRef.current && renderer.domElement) {
+                         containerRef.current.removeChild(renderer.domElement);
+                    }
+                    renderer.dispose();
+                };
+            }, []);
+
+            // Mode 改變時的資源更新
+            useEffect(() => {
+                const scene = sceneRef.current;
+                if (!scene) return;
+                
+                if (asteroidRef.current) scene.remove(asteroidRef.current);
+                if (orbitLineRef.current) scene.remove(orbitLineRef.current);
+
+                // 原始參考軌道 (灰色固定圈)
+                const ringGeo = new THREE.TorusGeometry(12, 0.02, 16, 100);
+                const ringMat = new THREE.MeshBasicMaterial({ color: 0x64748b, transparent: true, opacity: 0.3, side: THREE.DoubleSide });
+                const ring = new THREE.Mesh(ringGeo, ringMat);
+                ring.rotation.x = Math.PI / 2;
+                scene.add(ring);
+                orbitLineRef.current = ring;
+
+                // 重置軌跡
+                if (trailRef.current) {
+                    trailRef.current.positions = [];
+                }
+
+                // 小行星
+                let geometry;
+                if (mode === 'yarkovsky') {
+                    geometry = new THREE.IcosahedronGeometry(0.8, 2);
+                } else {
+                    geometry = new THREE.IcosahedronGeometry(0.8, 1);
+                    const pos = geometry.attributes.position;
+                    for(let i=0; i<pos.count; i++) {
+                        const v = new THREE.Vector3().fromBufferAttribute(pos, i);
+                        v.multiplyScalar(0.7 + Math.random() * 0.6);
+                        pos.setXYZ(i, v.x, v.y, v.z);
+                    }
+                }
+                geometry.computeVertexNormals();
+
+                const material = new THREE.MeshStandardMaterial({ 
+                    color: 0x94a3b8, 
+                    roughness: 0.8,
+                    metalness: 0.2,
+                    flatShading: true 
+                });
+                
+                const asteroid = new THREE.Mesh(geometry, material);
+                scene.add(asteroid);
+                asteroidRef.current = asteroid;
+
+                // 箭頭
+                const sunArrow = new THREE.ArrowHelper(new THREE.Vector3(1,0,0), new THREE.Vector3(0,0,0), 3, 0xfacc15, 0.5, 0.3); // 黃色
+                const forceArrow = new THREE.ArrowHelper(new THREE.Vector3(1,0,0), new THREE.Vector3(0,0,0), 4, 0x3b82f6, 0.6, 0.4); // 藍色
+                
+                asteroid.add(sunArrow);
+                asteroid.add(forceArrow);
+                arrowsRef.current = { sun: sunArrow, force: forceArrow };
+
+            }, [mode]);
+
+            return <div ref={containerRef} className="w-full h-full" />;
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
 </html>

@@ -1,161 +1,61 @@
+# Asteroid Thermal Dynamics Simulator (ATDS)
 
-# ATDS — Asteroid Thermal Dynamics Simulator
+## 小行星熱力學與軌道遷移 3D 模擬器
 
-**ATDS (Asteroid Thermal Dynamics Simulator)** is an interactive web-based 3D visualization tool designed to demonstrate how **thermal effects**, specifically the **Yarkovsky effect** and **YORP effect**, influence the **orbital and rotational evolution of asteroids**.
-
-This project is intended for **planetary science education, outreach, and research demonstrations**, providing an intuitive bridge between thermal physics and long-term asteroid dynamics.
-
+這是一個互動式的 **3D 科學模擬工具**，旨在視覺化展示太陽系小天體如何透過**熱輻射效應**改變其物理軌道與自轉狀態。本工具特別針對 **亞爾科夫斯基效應（Yarkovsky Effect）** 與 **YORP 效應** 進行動態模擬。
 
 
-## 🌌 Key Features
+## 視覺元素說明（Legend）
 
-- **Interactive 3D visualization**
-  - Sun–asteroid system rendered with Three.js
-  - Elliptical orbit representation
-  - Real-time animation of asteroid rotation
+在模擬畫面中，我們使用特定的視覺指標來代表複雜的物理力學：
 
-- **Thermal physics visualization**
-  - Surface temperature pattern with **thermal phase lag**
-  - Visual representation of delayed thermal re-emission
-  - Adjustable thermal parameter (Θ), albedo, and emissivity
+### 🔶 黃色箭頭（Sunlight Direction）
+- **含義**：指向太陽的方向  
+- **物理意義**：代表太陽光子撞擊小行星表面的能量來源（受熱面）
 
-- **Yarkovsky effect (orbital drift)**
-  - Parameterized semi-major axis drift \( da/dt \)
-  - Correct sign reversal for **prograde vs. retrograde rotation**
-  - Clear scaling with asteroid size
+### 🔷 藍色箭頭（Thermal Force）
+- **含義**：亞爾科夫斯基力的作用方向  
+- **物理意義**：代表小行星表面熱能重新輻射時產生的「反作用力」，此力是導致軌道遷移的主要推動來源
 
-- **YORP effect (spin evolution)**
-  - Time evolution of rotation period
-  - User-controlled effective YORP coefficient
-  - Coupled with thermal and size parameters
+### 🟦 青色虛線（Spiral Path）
+- **含義**：小行星的即時移動軌跡  
+- **物理意義**：展示小行星如何逐漸偏離原本的圓形軌道，形成向內或向外的螺旋運動
 
-- **Educational controls**
-  - Preset asteroid cases (main-belt, small asteroid, NEO)
-  - Real-time numerical readouts
-  - Toggleable force/torque vectors for teaching
+### ⚪ 灰色固定圈（Original Orbit）
+- **含義**：小行星初始的參考軌道  
+- **作用**：供使用者對比當前位置與原始路徑的差異
 
 
-## 🧠 Scientific Background
+## 核心物理演示
 
-### Yarkovsky Effect
-The Yarkovsky effect arises from **anisotropic thermal re-radiation** of absorbed solar energy.  
-For rotating small bodies, this leads to a tiny but cumulative force along the orbital direction, causing gradual orbital migration over Myr timescales.
+### 1. 亞爾科夫斯基效應與自轉模式
 
-### YORP Effect
-The YORP (Yarkovsky–O'Keefe–Radzievskii–Paddack) effect describes how asymmetric thermal emission and reflection produce a net **torque**, modifying an asteroid’s rotation rate and spin-axis orientation.
+小行星的自轉方向決定了它會「墜向太陽」或「遠離太陽」：
 
-ATDS implements **simplified, physically consistent toy models** to visualize these effects clearly without heavy numerical integration.
+#### ▶ 順行自轉（Prograde）
+- **現象**：小行星自轉方向與公轉方向相同  
+- **機制**：熱點釋放的能量分量與公轉速度方向一致  
+- **軌道結果**：小行星獲得額外能量，軌道半徑增加，路徑向外螺旋遷移
 
-
-## 🛠 Tech Stack
-
-- **Framework:** Vite + React + TypeScript
-- **3D Engine:** Three.js via React Three Fiber
-- **Helpers:** @react-three/drei
-- **State Management:** Zustand
-- **Styling:** Tailwind CSS
-- **Deployment:** GitHub Pages (via GitHub Actions)
+#### ◀ 逆行自轉（Retrograde）
+- **現象**：小行星自轉方向與公轉方向相反  
+- **機制**：熱點釋放的能量分量與公轉速度方向相反，形成阻力  
+- **軌道結果**：小行星失去軌道能量，軌道半徑縮小，路徑向內螺旋墜落
 
 
-## 🚀 Getting Started
+### 2. YORP 效應（光壓力矩）
 
-### Prerequisites
-- Node.js ≥ 18
-- npm
+- **機制**：對於不規則形狀的小行星，太陽光子的反射與熱輻射在不同平面上產生不平衡的扭矩  
+- **現象**：可觀察到小行星自轉軸進動（晃動）或自轉角速度改變  
+- **影響**：間接改變亞爾科夫斯基效應的強度與方向，形成長期演化的回饋機制
 
-### Installation
 
-```bash
-git clone https://github.com/<your-username>/atds.git
-cd atds
-npm install
-````
+## 技術亮點
 
-### Run Locally
-
-```bash
-npm run dev
-```
-
-Open your browser at:
-
-```
-http://localhost:5173
-```
+- **高效能渲染**：使用 **Three.js** 進行 3D 渲染，並透過 `useRef` 同步狀態，確保模式切換時動畫流暢無卡頓  
+- **動態軌跡系統**：即時計算並繪製 **BufferGeometry** 軌跡，視覺化長時間尺度下的軌道漂移  
+- **響應式介面**：以 **Tailwind CSS** 打造磨砂玻璃風格（Glassmorphism）的控制面板
 
 ---
 
-## 🌍 Deployment (GitHub Pages)
-
-ATDS is configured for **automatic deployment** using GitHub Actions.
-
-1. Ensure `vite.config.ts` contains:
-
-   ```ts
-   base: "/atds/"
-   ```
-
-2. Push to the `main` branch.
-
-3. Enable **GitHub Pages → Source: GitHub Actions** in repository settings.
-
-The site will be published at:
-
-```
-https://<your-username>.github.io/atds/
-```
-
----
-
-## 🎮 Controls Overview
-
-* **Spin direction:** Prograde / Retrograde
-* **Obliquity:** 0–180°
-* **Rotation period**
-* **Asteroid diameter**
-* **Thermal parameter (Θ)**
-* **Bond albedo & emissivity**
-* **YORP coefficient**
-* **Simulation speed**
-* **Vector visualization toggle**
-
----
-
-## ⚠️ Model Scope & Limitations
-
-* Orbital evolution is **parameterized**, not full N-body integration
-* No explicit heat diffusion equation is solved
-* Intended for **visualization and intuition**, not precision prediction
-
-For high-fidelity simulations, dedicated tools such as **REBOUND**, **MERCURY**, or full thermophysical models should be used.
-
----
-
-## 🎓 Intended Use Cases
-
-* Undergraduate & graduate planetary science courses
-* Conference demos and posters
-* Outreach and public talks
-* Conceptual testing of thermal parameter sensitivity
-
----
-
-## 📌 Roadmap (Planned)
-
-* Mean anomaly evolution (asteroid moving along orbit)
-* RTN (radial–transverse–normal) force decomposition
-* JPL SBDB target loading
-* Educational “step-by-step” teaching mode
-* Exportable plots of ( a(t) ), ( \omega(t) ), and obliquity
-
----
-
-## 📄 License
-
-MIT License
-
----
-
-## ✨ Acknowledgements
-
-Inspired by decades of research on thermal forces in small-body dynamics, including foundational work on the Yarkovsky and YORP effects in planetary science literature.
+本模擬器適用於 **天文教育、天體物理演示與科普教學**。
