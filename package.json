@@ -1,0 +1,11 @@
+{
+    "name": "atds",
+    "version": "1.0.0",
+    "private": true,
+    "description": "An educational 3D visualization of asteroid thermal effects.",
+    "scripts": {
+        "check": "node --check src/theme.js && node --check src/scene.js && node --check src/main.js",
+        "test": "npm run check"
+    },
+    "license": "MIT"
+}
